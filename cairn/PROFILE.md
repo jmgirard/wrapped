@@ -1,19 +1,7 @@
-# Toolchain profile: quarto-extension
+# Profile
 
-<!-- A cairn toolchain profile: the toolchain slots that the operational
-     skills read, made from cairn's quarto-extension profile. The validation
-     doctrine is not a slot. It applies to every toolchain and lives in
-     cairn's skills/shared/validation-doctrine.md. All seven `## <slot>`
-     sections are present. cairn_validate fails on a missing or empty slot. -->
+## Verify
 
-The Quarto extension toolchain. This repo's deliverable is the `wrapped`
-filter under `_extensions/wrapped/`, installed with
-`quarto add jmgirard/wrapped`. Quarto 1.10 installs from the branch named
-`main`, which is this repo's default branch, so a merge reaches users at once.
-A `v<version>` tag and a GitHub release mark the version for
-`quarto add jmgirard/wrapped@v<version>` and the releases page.
-
-## verify
 Run by `/milestone-implement` (per task) and `/hotfix` (gate-lite). From the
 repository root, run:
 
@@ -38,7 +26,6 @@ pushes to `main` outside `cairn/`, and by hand (corrected M035). `verify-prerele
 and blocks no merge. The same snapshots must pass on macOS and in CI.
 `docs.yml` renders `docs/` with no R and is not this command (corrected M023). Its render job then runs `tests/docs_layout.py --no-word` and `--html`, and the publish job waits for it. The Word check runs only by hand on the Mac (D-016, corrected M027).
 
-## consistency-gate
 Toolchain tests that `/milestone-review` runs *in addition to* the universal
 cairn-file tests (`cairn_validate`, coverage completeness, `cairn_impact`):
 - Every version marker that `release-walk` names holds the same version.
@@ -48,19 +35,14 @@ cairn-file tests (`cairn_validate`, coverage completeness, `cairn_impact`):
   docs workflow on the PR and `tests/docs_layout.py` on the Mac (added M027).
 - The changelog slot says "none", so the gate reads no changelog entry.
 
-## test-doctrine
-Test expectations layered on the universal "What gets a test" rules in
-tracking-rules. An extension is tested by rendering, not by calling functions:
-- A filter change is tested by rendering a fixture document that uses it and
-  reading the output in each format the change touches. The test is a string
-  in the HTML, or a snapshot of the kept `.tex`, the kept `.typ`, or the docx's
-  `word/document.xml`. Where LaTeX or Typst layout is the behavior, it is a
-  case in the `LAYOUT` or `TYPST_LAYOUT` table of `tests/verify.py` (corrected M010).
-- A bug fix gets a fixture document that renders wrong before the fix.
-- A change to `wrapped.css` keeps the version as it is until release (see
-  `release-walk`), because the version rises at release.
+## Changelog
 
-## release-walk
+none. This repo keeps no changelog file. Release notes go on GitHub releases.
+`/hotfix` skips the changelog entry. The release-walk skips consolidation and
+writes its release notes from git history.
+
+## Release
+
 The release procedure `/cairn-release` follows. The version marker is
 `version:` in `_extensions/wrapped/_extension.yml`. The filter's
 `add_html_dependency` call carries no version, so it is not a marker. A later
@@ -98,22 +80,3 @@ commits (`start`), and whether a `v<version>` tag exists.
   Where the `origin` remote is GitHub and `gh` is available, the handoff
   provides a `gh release create` command with these notes. cairn never runs
   it (the universal step 4). No registry step: the tag is the release.
-
-## init-detection
-Recognized by `cairn-init` from `_extensions/*/_extension.yml` or
-`_extensions/*/_extension.yaml`. The repo must also have no `DESCRIPTION`, no
-`pyproject.toml`/`setup.py`/`setup.cfg`, and no
-`.claude-plugin/plugin.json`/`.claude-plugin/marketplace.json`. It ranks ahead
-of docker-image and generic. This repo had no marker at init (2026-10-24), so
-the user chose the profile. The repo now holds
-`_extensions/wrapped/_extension.yml`, so detection finds the profile.
-
-## greenfield-openers
-Answered at init on 2026-10-24. The extension type is a filter. The version
-rises at release, not at each merge (CLAUDE.md). Distribution is public, with
-`v<version>` tags and GitHub releases (DESIGN Purpose & Scope).
-
-## changelog
-none. This repo keeps no changelog file. Release notes go on GitHub releases.
-`/hotfix` skips the changelog entry. The release-walk skips consolidation and
-writes its release notes from git history.
