@@ -1742,7 +1742,12 @@ def docx_frames(body, targets, image_styles=False):
                         part += f" link={targets[h.get(f'{R}id')]}"
                 if image_styles:
                     names = [s.get(f"{W}val") for s in p.iter(f"{W}pStyle")]
-                    part += f" style={names[-1] if names else '-'}"
+                    style = names[-1] if names else "-"
+                    # Pandoc 3.13 gives the first paragraph in a div, such
+                    # as the frame's group, First Paragraph, which its
+                    # reference doc bases on Body Text with nothing added.
+                    style = "BodyText" if style == "FirstParagraph" else style
+                    part += f" style={style}"
                 parts.append(part)
             else:
                 styles = [s.get(f"{W}val") for s in p.iter(f"{W}pStyle")]
