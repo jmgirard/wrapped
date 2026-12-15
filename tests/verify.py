@@ -35,8 +35,7 @@ image in it, and for an inner table with a twip width, as wrapped-docx.lua
 gives a raw table, its grid, its cells' twip widths, and any w:tblPr child
 after its width that the schema puts before it), and the blocks,
 links, and citations after it up to the clearing break, and counts the
-floating tables that it did not list. For a fixture in DOCX_UNFRAMED_ALT, it also lists the alt text
-of each image outside a frame, and for a fixture in DOCX_STYLES the last
+floating tables that it did not list. For a fixture in DOCX_STYLES, it also lists the last
 paragraph style of each framed image. The script first writes the reference docs of the docx
 fixtures with tests/reference_narrow.py. A revealjs or dashboard
 snapshot holds what an HTML snapshot holds. A fixture that is a folder
@@ -1762,13 +1761,24 @@ def docx_frames(body, targets, image_styles=False):
     return lines, framed
 
 
-# Fixtures whose docx snapshot also lists the alt text of each image outside
-# a frame.
-DOCX_UNFRAMED_ALT = {"docx-alt"}
-
 # Fixtures whose docx snapshot also records the paragraph style of each
 # framed image.
 DOCX_STYLES = {"docx-alt"}
+
+
+def pandoc_ids(body, source):
+    """Give each bookmark and link anchor back the id from `source` that it
+    stands for. Pandoc 3.13 names a bookmark "_" and the id, or, for an id
+    that is not a valid bookmark name, "_" and the SHA-1 of the id less its
+    first digit, to keep the name at 40 characters."""
+    names = {}
+    for token in set(re.findall(r"[A-Za-z][\w:.-]*", source.read_text(encoding="utf-8"))):
+        names["_" + token] = token
+        names["_" + hashlib.sha1(token.encode("utf-8")).hexdigest()[1:]] = token
+    for el in body.iter():
+        for attr in (f"{W}name", f"{W}anchor"):
+            if el.get(attr) in names:
+                el.set(attr, names[el.get(attr)])
 
 
 def docx_summary(path):
@@ -1796,18 +1806,6 @@ def docx_summary(path):
         lines += tables
     if unlisted:
         lines.append(f"floating tables not listed above: {unlisted}")
-    if path.stem in DOCX_UNFRAMED_ALT:
-        lines.append("# images outside a frame")
-        for p in body.iter(f"{W}p"):
-            if docx_frame(p) is not None:
-                continue
-            for drawing in p.iter(f"{W}drawing"):
-                pic = drawing.find(f".//{PIC}cNvPr")
-                if pic is None:
-                    continue
-                name = Path(pic.get("descr") or "-").name
-                alt = drawing.find(f".//{WP}docPr").get("descr")
-                lines.append(f"image {name} alt={alt!r}")
     return "\n".join(lines)
 
 
