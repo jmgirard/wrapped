@@ -75,6 +75,7 @@ inside multicols in the kept .tex.
 """
 
 import difflib
+import hashlib
 import html
 import os
 import re
@@ -483,9 +484,12 @@ def tex_summary(path):
         image = re.search(r"\\includegraphics(?:\[([^\]]*)\])?", body)
         # The target of an external link around the image.
         href = re.search(r"\\href\{([^}]*)\}\{(?:\\pandocbounded\{)?\\includegraphics", body)
+        # Pandoc 3.13 breaks long alt text across lines.
+        options = " ".join(options.split()) if options else options
+        graphics = " ".join((image.group(1) or "-").split()) if image else "(none)"
         lines.append(
             f"{kind}: {label.group(1) if label else '-'} [{options or '-'}] "
-            f"image=[{(image.group(1) or '-') if image else '(none)'}]"
+            f"image=[{graphics}]"
             + (f" link={href.group(1)}" if href else "")
         )
     return "\n".join(lines)
@@ -1771,6 +1775,7 @@ def docx_summary(path):
     targets = {r.get("Id"): r.get("Target") for r in rels.iter(f"{RELS}Relationship")}
     lines = [f"image: cx={cx}" for cx in re.findall(r'<wp:extent cx="(\d+)"', xml)]
     body = ET.fromstring(xml).find(f"{W}body")
+    pandoc_ids(body, path.with_suffix(".qmd"))
     lines.append("# frames")
     frames, framed = docx_frames(body, targets, path.stem in DOCX_STYLES)
     lines += frames
