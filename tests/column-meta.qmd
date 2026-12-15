@@ -2,6 +2,8 @@
 title: "wrapped fixture: a document-level column page"
 filters:
   - wrapped
+# Quarto 1.12 refuses this fig-column value, which the fixture tests.
+validate-yaml: false
 fig-column: ""
 column: page
 format:

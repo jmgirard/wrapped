@@ -2055,8 +2055,8 @@ local function wrapped_image_typst(img, link)
 end
 
 -- In Word, an image with no caption goes in a .wrapped-image box that holds
--- its frame. The image keeps its fig-alt, which wrapped-docx.lua sets as
--- its alt text when it frames the image.
+-- its frame. The image keeps its fig-alt, which Quarto 1.11.7 and later,
+-- or wrapped-docx.lua when it frames the image, set as its alt text.
 local function wrapped_image_docx(img, link)
   local class = wrap_class(img.classes)
   local frame, w = docx_frame(class, img.attributes.width, img.attributes["wrap-gap"],

@@ -8,8 +8,7 @@
 -- frame with the group's paragraphs beside it. Pandoc writes every image
 -- inline and assigns its relationship id, so the image stays a Pandoc
 -- image, and a framed image takes its fig-alt text as its alt text (a
--- float's fig-alt goes on the frame's first image only, unless that image
--- has its own fig-alt). A table float's one-cell table becomes a floating
+-- float's fig-alt goes on each image with no fig-alt of its own). A table float's one-cell table becomes a floating
 -- table in place of a frame (floating_table), and a raw openxml table in
 -- it, as gt and flextable write one, is fitted to the box (fit_raw). A
 -- clearing break after the group's last paragraph ends the wrap
@@ -41,18 +40,22 @@ local function has_image(block)
   return false
 end
 
--- Pandoc writes an image's description as its Word alt text. Quarto keeps a
--- figure's fig-alt on its image, as `alt` on the image of a float and as
--- `fig-alt` on a captioned image with no #fig- id, but leaves the
--- description empty or the caption. So a framed image takes its own
--- fig-alt in place of its description. Quarto puts a float's `alt` on each
--- of its images, so only the frame's first image (`first`) with no fig-alt
--- of its own takes it, and a later image keeps its own fig-alt or
--- description; the alt text of a div float is only in `alt`. The text goes in as one Str, which keeps
--- its repeated spaces. An empty fig-alt gives empty alt text, as in HTML.
-local function alt_image(img, first)
-  local alt = img.attributes["fig-alt"]
-  if alt == nil and first then alt = img.attributes.alt end
+-- Pandoc writes an image's description as its Word alt text. Quarto 1.11.7
+-- and later set the description to the image's fig-alt, or else to the
+-- float's fig-alt, which Quarto puts on each image of a float as `alt`, so
+-- this filter leaves it to them. Earlier versions keep the fig-alt on the
+-- image, as `alt` on the image of a float and as `fig-alt` on a captioned
+-- image with no #fig- id, but leave the description empty or the caption.
+-- There a framed image takes its own fig-alt, or else `alt`, in place of
+-- its description, the same rule. An image in a caption, such as an icon,
+-- holds neither and keeps its description. The text goes in as one Str,
+-- which keeps its repeated spaces. An empty fig-alt gives empty alt text,
+-- as in HTML.
+local QUARTO_SETS_ALT = quarto.version >= "1.11.7"
+
+local function alt_image(img)
+  if QUARTO_SETS_ALT then return img end
+  local alt = img.attributes["fig-alt"] or img.attributes.alt
   if alt ~= nil then
     img.caption = alt == "" and pandoc.Inlines({}) or pandoc.Inlines({ pandoc.Str(alt) })
   end
@@ -64,11 +67,8 @@ end
 -- the frame follows that one. Word reads the frame from either position,
 -- and its style from the last w:pPr that sets one. An image paragraph takes
 -- `image_style`, the style it had in the figure, because out of the figure
--- Pandoc gives it the body text style. `state.seen` is set at the frame's
--- first image that holds Quarto's `alt`, so no later image takes the
--- float's alt. An image in a caption, such as an icon, holds no `alt` and
--- does not count, though a top caption comes before the images.
-local function frame_para(block, frame, image_style, state)
+-- Pandoc gives it the body text style.
+local function frame_para(block, frame, image_style)
   local first = block.content[1]
   local at = 1
   if first and first.t == "RawInline" and first.format == "openxml"
@@ -77,16 +77,7 @@ local function frame_para(block, frame, image_style, state)
   end
   local style = has_image(block) and image_style or nil
   block.content:insert(at, pandoc.RawInline("openxml", frame_pr(frame, style)))
-  return block:walk({
-    Image = function(img)
-      local is_first = false
-      if img.attributes.alt ~= nil and not state.seen then
-        is_first = true
-        state.seen = true
-      end
-      return alt_image(img, is_first)
-    end,
-  })
+  return block:walk({ Image = alt_image })
 end
 
 -- A Figure (a captioned image with no #fig- id) has no place for a raw
@@ -129,17 +120,16 @@ end
 
 -- Frames every paragraph in a list of blocks, at any depth, the paragraphs
 -- of a Pandoc Figure (its image and its caption) and of a list included.
--- One `state` table serves the whole frame.
-local function frame_blocks(blocks, frame, image_style, state)
+local function frame_blocks(blocks, frame, image_style)
   return blocks:walk({
     traverse = "topdown",
     Figure = function(fig)
       local div = figure_paras(fig)
-      div.content = frame_blocks(div.content, frame, "CaptionedFigure", state)
+      div.content = frame_blocks(div.content, frame, "CaptionedFigure")
       return div, false
     end,
-    Para = function(p) return frame_para(p, frame, image_style, state), false end,
-    Plain = function(p) return frame_para(p, frame, image_style, state), false end,
+    Para = function(p) return frame_para(p, frame, image_style), false end,
+    Plain = function(p) return frame_para(p, frame, image_style), false end,
   })
 end
 
@@ -341,7 +331,7 @@ local function frame_first(blocks, frame)
     if not frameable(div.content) then
       return nil, name, "holds a block that Word cannot put in a frame"
     end
-    return pandoc.Div(frame_blocks(div.content, frame, "Compact", {}), pandoc.Attr(div.identifier)), name
+    return pandoc.Div(frame_blocks(div.content, frame, "Compact"), pandoc.Attr(div.identifier)), name
   end
   if first.t == "Table" then
     local div, kind = float_div(first)
@@ -356,7 +346,7 @@ local function frame_first(blocks, frame)
     if not frameable(first.content) then
       return "a wrapped image", "holds a block that Word cannot put in a frame"
     end
-    first.content = frame_blocks(first.content, frame, nil, {})
+    first.content = frame_blocks(first.content, frame, nil)
     return "a wrapped image"
   end
   local name, why = "a wrapped figure", "is not in a form that the filter knows"

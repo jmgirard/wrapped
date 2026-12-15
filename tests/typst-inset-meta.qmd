@@ -2,6 +2,8 @@
 title: "wrapped fixture: a document-level fig-column page-inset in Typst"
 filters:
   - wrapped
+# Quarto 1.12 refuses this fig-column value, which the fixture tests.
+validate-yaml: false
 fig-column: [page-inset, margin]
 format:
   typst:
